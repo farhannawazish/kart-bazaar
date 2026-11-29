@@ -15,9 +15,9 @@ export default function Topbar({ user, cartCount, onLogout }) {
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand" aria-label="Copper home">
-        <span className="brand-mark">C</span>
-        <span>Copper</span>
+      <Link to="/" className="brand" aria-label="KartBazaar home">
+        <span className="brand-mark">K</span>
+        <span>KartBazaar</span>
       </Link>
       <div className="breadcrumbs">
         <span>{crumbs[0]}</span><span className="crumb-slash">/</span><strong>{crumbs[1]}</strong>

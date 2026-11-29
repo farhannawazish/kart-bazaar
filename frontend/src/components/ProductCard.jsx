@@ -13,8 +13,13 @@ export default function ProductCard({ product, onAdd }) {
         <Link to={`/products/${product.id}`} className="product-name">{product.name}</Link>
         <div className="product-card-footer">
           <strong>{formatPrice(product.price)}</strong>
-          <button className="button button-small button-outline" onClick={() => onAdd(product.id)} disabled={product.stock < 1}>
-            {product.stock < 1 ? 'Sold out' : 'Add'}
+          <button
+            className="button button-small button-outline"
+            onClick={() => onAdd(product.id)}
+            disabled={product.demoOnly || product.stock < 1}
+            title={product.demoOnly ? 'Sample listing only; add it from the admin catalog to enable checkout.' : undefined}
+          >
+            {product.demoOnly ? 'Sample' : product.stock < 1 ? 'Sold out' : 'Add'}
           </button>
         </div>
       </div>

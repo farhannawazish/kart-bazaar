@@ -61,7 +61,7 @@ export default function Sidebar({ user }) {
 
       <div className="side-bottom">
         <span className="side-link"><span className="side-icon">ⓘ</span>Help &amp; Docs</span>
-        <span className="side-note">Copper store</span>
+        <span className="side-note">KartBazaar</span>
       </div>
     </aside>
   );

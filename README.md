@@ -1,4 +1,4 @@
-# Copper E-commerce App
+# KartBazaar E-commerce App
 
 ## Setup
 

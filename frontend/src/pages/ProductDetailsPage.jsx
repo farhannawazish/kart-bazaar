@@ -1,17 +1,28 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatPrice } from '../data/formatters.js';
+import { dummyProducts } from '../data/dummyProducts.js';
 import { getApiErrorMessage } from '../services/api.js';
 import { getProduct } from '../services/productService.js';
 
 export default function ProductDetailsPage({ onAdd }) {
   const { productId } = useParams();
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const sampleProduct = dummyProducts.find((item) => item.id === productId);
+  const [product, setProduct] = useState(sampleProduct || null);
+  const [loading, setLoading] = useState(!sampleProduct);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const sample = dummyProducts.find((item) => item.id === productId);
+    if (sample) {
+      setProduct(sample);
+      setLoading(false);
+      setError('');
+      return undefined;
+    }
+
     let active = true;
+    setProduct(null);
     setLoading(true);
     setError('');
     getProduct(productId)
@@ -40,9 +51,15 @@ export default function ProductDetailsPage({ onAdd }) {
           <p className={product.stock > 0 ? 'stock-copy' : 'stock-copy out-of-stock'}>
             {product.stock > 0 ? `✓ In stock · ${product.stock} available` : 'Currently out of stock'}
           </p>
-          <button className="button button-primary button-wide" onClick={() => onAdd(product.id)} disabled={product.stock < 1}>
-            Add to shopping cart
+          <button
+            className="button button-primary button-wide"
+            onClick={() => onAdd(product.id)}
+            disabled={product.demoOnly || product.stock < 1}
+            title={product.demoOnly ? 'Sample listing only; add it from the admin catalog to enable checkout.' : undefined}
+          >
+            {product.demoOnly ? 'Sample listing' : 'Add to shopping cart'}
           </button>
+          {product.demoOnly && <p className="delivery-note">This sample item is for display and is not available for checkout.</p>}
           <p className="delivery-note">Free delivery on orders over ₹1,000</p>
         </div>
       </section>

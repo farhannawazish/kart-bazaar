@@ -5,15 +5,15 @@ import { getApiErrorMessage } from '../services/api.js';
 function AuthFrame({ children, title, subtitle }) {
   return (
     <main className="auth-page">
-      <Link to="/" className="brand auth-brand"><span className="brand-mark">C</span><span>Copper</span></Link>
+      <Link to="/" className="brand auth-brand"><span className="brand-mark">K</span><span>KartBazaar</span></Link>
       <section className="auth-card">
-        <span className="auth-symbol">C</span>
-        <p className="eyebrow">WELCOME TO COPPER</p>
+        <span className="auth-symbol">K</span>
+        <p className="eyebrow">KARTBAZAAR</p>
         <h1>{title}</h1>
         <p className="muted auth-subtitle">{subtitle}</p>
         {children}
       </section>
-      <p className="auth-footer">Thoughtfully chosen. Always Copper.</p>
+      <p className="auth-footer">India's Everyday Online Store</p>
     </main>
   );
 }
@@ -45,7 +45,7 @@ export function LoginPage({ onRequestOtp }) {
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary button-wide" disabled={loading}>{loading ? 'Sending code…' : 'Continue'}</button>
       </form>
-      <p className="auth-switch">New to Copper? <Link to="/register">Create an account</Link></p>
+      <p className="auth-switch">New to KartBazaar? <Link to="/register">Create an account</Link></p>
     </AuthFrame>
   );
 }
