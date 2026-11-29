@@ -1,0 +1,61 @@
+require('dotenv').config();
+const express = require('express');
+const helmet = require('helmet');
+const authRoutes = require('./routes/authRoutes');
+const productRoutes = require('./routes/productRoutes');
+const cartRoutes = require('./routes/cartRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+
+const app = express();
+
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(express.json({ limit: '100kb' }));
+// Only accept JSON objects as request bodies.
+app.use((req, res, next) => {
+  if (
+    req.body !== undefined &&
+    (req.body === null || typeof req.body !== 'object' || Array.isArray(req.body))
+  ) {
+    return res.status(400).json({ message: 'Request body must be a JSON object.' });
+  }
+  return next();
+});
+
+if (process.env.CLIENT_ORIGIN) {
+  const allowedOrigin = process.env.CLIENT_ORIGIN;
+  // Allow browser requests from the configured frontend.
+  app.use((req, res, next) => {
+    const origin = req.get('origin');
+    if (origin && origin !== allowedOrigin) {
+      return res.status(403).json({ message: 'This origin is not allowed.' });
+    }
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
+    return next();
+  });
+}
+
+// Check that the API process is responding.
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+// Connect the API routes.
+app.use('/api/auth', authRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/cart', cartRoutes);
+app.use('/api/orders', orderRoutes);
+
+// Return JSON for routes that do not exist.
+app.use((req, res) => res.status(404).json({ message: 'Route not found.' }));
+
+// Handle errors raised while Express is parsing the request.
+app.use((error, req, res, next) => {
+  return res.status(error.status || 500).json({ message: error.message });
+});
+
+module.exports = app;
