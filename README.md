@@ -22,3 +22,12 @@ All responses are JSON. Send JWTs as `Authorization: Bearer <token>`.
 - Admin: `GET /api/orders` lists orders; `PATCH /api/orders/:id/status` updates `orderStatus` (`Pending`, `Processing`, `Shipped`, `Delivered`, or `Cancelled`).
 
 The API uses `CLIENT_ORIGIN` for browser CORS access. Set it to the exact frontend origin; omit it to disable cross-origin browser access.
+
+## Frontend demo
+
+The React and Vite frontend lives in `frontend/` and currently uses static data and browser `localStorage`; it does not call the backend API.
+
+1. From `frontend/`, run `npm install`, then `npm run dev`.
+2. Open the Vite URL shown in the terminal.
+3. Use any email and password on the sign-in form. Choose **Admin** to open the protected demo dashboard, or register/sign in as a customer.
+4. Enter any six digits on the OTP screen. Product edits and cart contents are saved in the browser.
