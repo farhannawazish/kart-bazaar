@@ -33,10 +33,10 @@ export default function Topbar({ user, cartCount, onLogout }) {
           onClick={() => (user ? onLogout() : navigate('/login'))}
           title={user ? 'Sign out' : 'Sign in'}
         >
-          <span className="avatar small-avatar">{user?.name?.charAt(0) || 'S'}</span>
+          <span className="avatar small-avatar">{user?.name?.charAt(0) || '?'}</span>
           <span className="user-label">
-            <strong>{user?.name || 'Shashwat'}</strong>
-            <small>{user?.role || 'Guest'} · {user ? 'Sign out' : 'Sign in'}</small>
+            <strong>{user?.name || 'Sign in'}</strong>
+            <small>{user?.role || 'Account'}{user ? ' · Sign out' : ''}</small>
           </span>
           <span className="menu-caret">⌄</span>
         </button>

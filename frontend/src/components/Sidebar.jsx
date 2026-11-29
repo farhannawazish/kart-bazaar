@@ -16,10 +16,10 @@ export default function Sidebar({ user }) {
     <aside className="sidebar">
       {/* Keep navigation short and grouped like the reference dashboard. */}
       <div className="side-profile">
-        <div className="avatar">{user?.name?.charAt(0) || 'S'}</div>
+        <div className="avatar">{user?.name?.charAt(0) || '?'}</div>
         <div>
-          <strong>{user?.name || 'Shashwat'}</strong>
-          <span>{user?.role === 'admin' ? 'ADMIN' : 'CUSTOMER'}</span>
+          <strong>{user?.name || 'Welcome'}</strong>
+          <span>{user?.role?.toUpperCase() || 'GUEST'}</span>
         </div>
       </div>
 
@@ -61,7 +61,7 @@ export default function Sidebar({ user }) {
 
       <div className="side-bottom">
         <span className="side-link"><span className="side-icon">ⓘ</span>Help &amp; Docs</span>
-        <span className="side-note">Copper store · Demo</span>
+        <span className="side-note">Copper store</span>
       </div>
     </aside>
   );

@@ -1,109 +1,244 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import AppShell from './components/AppShell.jsx';
-import { initialOrders, initialProducts } from './data/mockData.js';
 import AdminPage from './pages/AdminPage.jsx';
 import { LoginPage, RegisterPage, VerifyOtpPage } from './pages/AuthPages.jsx';
 import CartPage from './pages/CartPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import ProductDetailsPage from './pages/ProductDetailsPage.jsx';
 import ProductsPage from './pages/ProductsPage.jsx';
+import { addCartItem, getCart, removeCartItem, updateCartItem } from './services/cartService.js';
+import { getApiErrorMessage } from './services/api.js';
+import { loginUser, registerUser, verifyOtp } from './services/authService.js';
+import { getAllOrders, getCustomerOrders, placeOrder } from './services/orderService.js';
+import { createProduct, deleteProduct, getProducts, updateProduct } from './services/productService.js';
+
+const emptyCart = { items: [], totalPrice: 0 };
 
 export default function App() {
   const navigate = useNavigate();
-  // Keep the small demo state in the browser so it survives a page refresh.
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('copper-user') || 'null'));
-  const [pendingAuth, setPendingAuth] = useState(null);
-  const [products, setProducts] = useState(() => JSON.parse(localStorage.getItem('copper-products') || 'null') || initialProducts);
-  const [cart, setCart] = useState(() => JSON.parse(localStorage.getItem('copper-cart') || '[]'));
-  const [orders, setOrders] = useState(initialOrders);
+  // Keep the verified account and JWT in localStorage between browser visits.
+  const [user, setUser] = useState(() => {
+    const token = localStorage.getItem('copper-token');
+    return token ? JSON.parse(localStorage.getItem('copper-user') || 'null') : null;
+  });
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState('');
+  const [cart, setCart] = useState(emptyCart);
+  const [cartLoading, setCartLoading] = useState(false);
+  const [cartError, setCartError] = useState('');
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
+
+  const loadProducts = useCallback(async (filters = {}) => {
+    setProductsLoading(true);
+    setProductsError('');
+    try {
+      const result = await getProducts(filters);
+      setProducts(result.products);
+    } catch (error) {
+      setProductsError(getApiErrorMessage(error, 'Could not load products.'));
+    } finally {
+      setProductsLoading(false);
+    }
+  }, []);
+
+  const loadCart = useCallback(async () => {
+    setCartLoading(true);
+    setCartError('');
+    try {
+      setCart(await getCart());
+    } catch (error) {
+      setCartError(getApiErrorMessage(error, 'Could not load your cart.'));
+    } finally {
+      setCartLoading(false);
+    }
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    if (!user) return;
+    setOrdersLoading(true);
+    setOrdersError('');
+    try {
+      const result = user.role === 'admin' ? await getAllOrders() : await getCustomerOrders();
+      setOrders(result);
+    } catch (error) {
+      setOrdersError(getApiErrorMessage(error, 'Could not load orders.'));
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
-    if (user) localStorage.setItem('copper-user', JSON.stringify(user));
-    else localStorage.removeItem('copper-user');
-  }, [user]);
-  useEffect(() => localStorage.setItem('copper-products', JSON.stringify(products)), [products]);
-  useEffect(() => localStorage.setItem('copper-cart', JSON.stringify(cart)), [cart]);
+    loadProducts();
+  }, [loadProducts]);
 
-  function addToCart(productId) {
-    const product = products.find((item) => item.id === productId);
-    if (!product || product.stock < 1) return;
-    setCart((items) => {
-      const currentItem = items.find((item) => item.productId === productId);
-      if (currentItem) {
-        return items.map((item) => item.productId === productId
-          ? { ...item, quantity: Math.min(item.quantity + 1, product.stock) }
-          : item);
-      }
-      return [...items, { productId, quantity: 1 }];
-    });
-  }
-
-  function changeQuantity(productId, quantity) {
-    if (quantity < 1) {
-      setCart((items) => items.filter((item) => item.productId !== productId));
-      return;
+  // Load role-specific server data after a customer or admin signs in.
+  useEffect(() => {
+    if (user?.role === 'customer') loadCart();
+    else {
+      setCart(emptyCart);
+      setCartError('');
     }
-    const product = products.find((item) => item.id === productId);
-    setCart((items) => items.map((item) => item.productId === productId
-      ? { ...item, quantity: Math.min(quantity, product?.stock || quantity) }
-      : item));
-  }
+    if (user) {
+      loadOrders();
+      if (user.role === 'admin') loadProducts();
+    }
+    else {
+      setOrders([]);
+      setOrdersError('');
+    }
+  }, [user, loadCart, loadOrders, loadProducts]);
 
-  function requestOtp(details) {
-    setPendingAuth(details);
+  async function requestLoginOtp(credentials) {
+    await loginUser(credentials);
+    setPendingEmail(credentials.email);
     navigate('/verify-otp');
   }
 
-  function verifyOtp() {
-    const nextUser = pendingAuth || { email: 'shashwat@example.com', name: 'Shashwat', role: 'customer' };
-    setUser({ ...nextUser, name: nextUser.name || 'Shashwat' });
-    setPendingAuth(null);
+  async function requestRegistrationOtp(details) {
+    await registerUser(details);
+    setPendingEmail(details.email);
+    navigate('/verify-otp');
+  }
+
+  async function confirmOtp(code) {
+    const result = await verifyOtp({ email: pendingEmail, otp: code });
+    if (!result.token || !result.user?.role) {
+      throw new Error('The server returned an incomplete sign-in response.');
+    }
+    localStorage.setItem('copper-token', result.token);
+    localStorage.setItem('copper-user', JSON.stringify(result.user));
+    setUser(result.user);
+    setPendingEmail('');
+    return result.user;
   }
 
   function logout() {
+    localStorage.removeItem('copper-token');
+    localStorage.removeItem('copper-user');
     setUser(null);
     navigate('/');
   }
 
-  function checkout() {
-    if (cart.length === 0) return;
-    const items = cart.map((item) => {
-      const product = products.find((entry) => entry.id === item.productId);
-      return product ? { product, quantity: item.quantity } : null;
-    }).filter(Boolean);
-    const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-    const total = subtotal + (subtotal >= 1000 ? 0 : 79);
-    setOrders((current) => [{
-      id: String(Math.max(1084, ...current.map((order) => Number(order.id) || 0)) + 1),
-      customer: user?.name || 'Shashwat',
-      items: items.map((item) => item.product.name).join(', '),
-      amount: total,
-      status: 'Pending',
-      date: 'Today',
-    }, ...current]);
-    setCart([]);
-    navigate('/orders');
+  async function addToCart(productId) {
+    if (user?.role !== 'customer') {
+      window.alert(user ? 'Only customer accounts can use the shopping cart.' : 'Please sign in as a customer to add items to your cart.');
+      if (!user) navigate('/login');
+      return;
+    }
+
+    setCartLoading(true);
+    try {
+      setCart(await addCartItem(productId, 1));
+      setCartError('');
+    } catch (error) {
+      window.alert(getApiErrorMessage(error, 'Could not add this item to your cart.'));
+      await loadProducts();
+    } finally {
+      setCartLoading(false);
+    }
   }
 
-  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+  async function changeCartQuantity(productId, quantity) {
+    setCartLoading(true);
+    try {
+      const updatedCart = quantity < 1
+        ? await removeCartItem(productId)
+        : await updateCartItem(productId, quantity);
+      setCart(updatedCart);
+      setCartError('');
+    } catch (error) {
+      window.alert(getApiErrorMessage(error, 'Could not update your cart.'));
+      await loadCart();
+    } finally {
+      setCartLoading(false);
+    }
+  }
+
+  async function removeFromCart(productId) {
+    setCartLoading(true);
+    try {
+      setCart(await removeCartItem(productId));
+      setCartError('');
+    } catch (error) {
+      window.alert(getApiErrorMessage(error, 'Could not remove this item.'));
+      await loadCart();
+    } finally {
+      setCartLoading(false);
+    }
+  }
+
+  async function checkout() {
+    setCartLoading(true);
+    try {
+      await placeOrder();
+      await loadCart();
+      await loadOrders();
+      await loadProducts();
+      navigate('/orders');
+    } catch (error) {
+      window.alert(getApiErrorMessage(error, 'Could not place your order.'));
+      await loadCart();
+      await loadProducts();
+    } finally {
+      setCartLoading(false);
+    }
+  }
+
+  async function saveProduct(productId, product) {
+    const savedProduct = productId
+      ? await updateProduct(productId, product)
+      : await createProduct(product);
+    setProducts((current) => productId
+      ? current.map((item) => item.id === productId ? savedProduct : item)
+      : [savedProduct, ...current]);
+  }
+
+  async function removeProduct(productId) {
+    await deleteProduct(productId);
+    setProducts((current) => current.filter((product) => product.id !== productId));
+  }
+
+  const cartCount = cart.items.reduce((total, item) => total + item.quantity, 0);
 
   return (
     <Routes>
       <Route element={<AppShell user={user} cartCount={cartCount} onLogout={logout} />}>
-        <Route path="/" element={<ProductsPage products={products} onAdd={addToCart} />} />
-        <Route path="/products/:productId" element={<ProductDetailsPage products={products} onAdd={addToCart} />} />
-        <Route path="/cart" element={<CartPage cart={cart} products={products} onChangeQuantity={changeQuantity} onRemove={(id) => setCart((items) => items.filter((item) => item.productId !== id))} onCheckout={checkout} />} />
-        <Route path="/orders" element={<OrdersPage orders={orders} />} />
+        <Route path="/" element={<ProductsPage products={products} loading={productsLoading} error={productsError} onSearch={loadProducts} onAdd={addToCart} />} />
+        <Route path="/products/:productId" element={<ProductDetailsPage onAdd={addToCart} />} />
+        <Route path="/cart" element={user?.role === 'customer'
+          ? <CartPage cart={cart} loading={cartLoading} error={cartError} onChangeQuantity={changeCartQuantity} onRemove={removeFromCart} onCheckout={checkout} onRetry={loadCart} />
+          : <Navigate to="/login" replace />} />
+        <Route path="/orders" element={user?.role === 'customer'
+          ? <OrdersPage orders={orders} loading={ordersLoading} error={ordersError} onRetry={loadOrders} />
+          : user?.role === 'admin' ? <Navigate to="/admin?view=orders" replace /> : <Navigate to="/login" replace />} />
         <Route path="/admin" element={user?.role === 'admin'
-          ? <AdminPage products={products} setProducts={setProducts} orders={orders} />
+          ? <AdminPage
+            user={user}
+            products={products}
+            orders={orders}
+            productsLoading={productsLoading}
+            productsError={productsError}
+            ordersLoading={ordersLoading}
+            ordersError={ordersError}
+            onSaveProduct={saveProduct}
+            onDeleteProduct={removeProduct}
+            onReloadProducts={loadProducts}
+            onReloadOrders={loadOrders}
+          />
           : <Navigate to="/login" replace />} />
       </Route>
-      <Route path="/login" element={<LoginPage onRequestOtp={requestOtp} />} />
-      <Route path="/register" element={<RegisterPage onRequestOtp={requestOtp} />} />
-      <Route path="/verify-otp" element={pendingAuth
-        ? <VerifyOtpPage pendingAuth={pendingAuth} onVerify={verifyOtp} />
-        : <Navigate to="/login" replace />} />
+      <Route path="/login" element={<LoginPage onRequestOtp={requestLoginOtp} />} />
+      <Route path="/register" element={<RegisterPage onRequestOtp={requestRegistrationOtp} />} />
+      <Route path="/verify-otp" element={user
+        ? <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />
+        : pendingEmail
+          ? <VerifyOtpPage email={pendingEmail} onVerify={confirmOtp} />
+          : <Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

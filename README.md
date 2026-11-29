@@ -1,9 +1,9 @@
-# E-commerce API
+# Copper E-commerce App
 
 ## Setup
 
-1. Use Node.js 20.19 or newer and MongoDB. Copy `.env.example` to `.env` and set the values. `JWT_SECRET` should be a long, unique random value. For Gmail, use an app password and enable 2-Step Verification on the mailbox.
-2. From this directory, run `npm install`, then `npm start` (or `npm run dev` during development).
+1. Use Node.js 20.19 or newer and MongoDB. Copy `.env.example` to `backend/.env` and set the values. `JWT_SECRET` should be a long, unique random value. For Gmail, use an app password and enable 2-Step Verification on the mailbox.
+2. From `backend/`, run `npm install`, then `npm start` (or `npm run dev` during development).
 3. Create an admin user by registering an account and changing its `role` to `admin` in a trusted MongoDB administration tool. Public registration always creates customer accounts.
 
 Checkout uses MongoDB transactions, so MongoDB must run as a replica set (including a single-node replica set for local development).
@@ -19,15 +19,12 @@ All responses are JSON. Send JWTs as `Authorization: Bearer <token>`.
 - Admin: `POST /api/products`, `PUT /api/products/:id`, `DELETE /api/products/:id`.
 - Customer: `GET /api/cart`, `POST /api/cart/items` (`productId`, `quantity`), `PATCH /api/cart/items/:productId` (`quantity`), `DELETE /api/cart/items/:productId`.
 - Customer: `POST /api/orders` places an order from the active cart; `GET /api/orders` returns the customer's history.
-- Admin: `GET /api/orders` lists orders; `PATCH /api/orders/:id/status` updates `orderStatus` (`Pending`, `Processing`, `Shipped`, `Delivered`, or `Cancelled`).
+- Admin: `GET /api/orders/all` lists orders; `PATCH /api/orders/:id/status` updates `orderStatus` (`Pending`, `Processing`, `Shipped`, `Delivered`, or `Cancelled`).
 
-The API uses `CLIENT_ORIGIN` for browser CORS access. Set it to the exact frontend origin; omit it to disable cross-origin browser access.
+The API uses `CLIENT_ORIGIN` as a comma-separated allow-list for browser CORS access. In non-production mode it also allows the default Vite origin, `http://localhost:5173`. Set the exact deployed frontend origin in production; an empty production allow-list disables cross-origin browser access.
 
-## Frontend demo
+## Frontend
 
-The React and Vite frontend lives in `frontend/` and currently uses static data and browser `localStorage`; it does not call the backend API.
+The React and Vite frontend in `frontend/` connects to the API. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` if the API is not at `http://localhost:5000/api`.
 
-1. From `frontend/`, run `npm install`, then `npm run dev`.
-2. Open the Vite URL shown in the terminal.
-3. Use any email and password on the sign-in form. Choose **Admin** to open the protected demo dashboard, or register/sign in as a customer.
-4. Enter any six digits on the OTP screen. Product edits and cart contents are saved in the browser.
+Run `npm install` and `npm run dev` from `frontend/`, then open the Vite URL shown in the terminal. Configure the backend's `CLIENT_ORIGIN` to that exact origin (the default Vite URL is `http://localhost:5173`) to allow browser requests. Login and registration send a real OTP by email; public registration creates customer accounts. An admin account must be provisioned in MongoDB.

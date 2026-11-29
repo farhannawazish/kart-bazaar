@@ -1,12 +1,29 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { formatPrice } from '../data/mockData.js';
+import { formatPrice } from '../data/formatters.js';
+import { getApiErrorMessage } from '../services/api.js';
+import { getProduct } from '../services/productService.js';
 
-export default function ProductDetailsPage({ products, onAdd }) {
+export default function ProductDetailsPage({ onAdd }) {
   const { productId } = useParams();
-  const product = products.find((item) => item.id === productId);
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  if (!product) {
-    return <div className="empty-state"><h2>Product not found</h2><Link className="text-link" to="/">Back to shop</Link></div>;
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    getProduct(productId)
+      .then((result) => { if (active) setProduct(result); })
+      .catch((requestError) => { if (active) setError(getApiErrorMessage(requestError, 'Could not load this product.')); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [productId]);
+
+  if (loading) return <div className="page-wrap"><div className="empty-state"><p>Loading product…</p></div></div>;
+  if (error || !product) {
+    return <div className="page-wrap"><div className="empty-state"><h2>{error ? 'Product unavailable' : 'Product not found'}</h2><p>{error}</p><Link className="text-link" to="/">Back to shop</Link></div></div>;
   }
 
   return (

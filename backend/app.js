@@ -22,16 +22,25 @@ app.use((req, res, next) => {
   return next();
 });
 
-if (process.env.CLIENT_ORIGIN) {
-  const allowedOrigin = process.env.CLIENT_ORIGIN;
+const allowedOrigins = new Set(
+  (process.env.CLIENT_ORIGIN || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+if (process.env.NODE_ENV !== 'production') {
+  allowedOrigins.add('http://localhost:5173');
+}
+
+if (allowedOrigins.size > 0) {
   // Allow browser requests from the configured frontend.
   app.use((req, res, next) => {
     const origin = req.get('origin');
-    if (origin && origin !== allowedOrigin) {
+    if (origin && !allowedOrigins.has(origin)) {
       return res.status(403).json({ message: 'This origin is not allowed.' });
     }
     if (origin) {
-      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');

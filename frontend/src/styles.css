@@ -206,6 +206,9 @@ td { padding: 7px 8px; border-top: 1px solid #f2f3f4; color: #53585c; font-size:
 .form-two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .modal-actions { display: flex; justify-content: end; gap: 8px; margin-top: 3px; }
 .form-error { color: #c24f47; font-size: 10px; margin: 0; }
+.api-error { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px; padding: 11px 13px; border: 1px solid #f1d0c8; border-radius: 6px; background: #fff6f3; color: #ad5144; font-size: 11px; }
+.panel-message { padding: 12px; margin: 0; color: var(--muted); font-size: 10px; }
+.quantity-control button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Authentication pages use the same copper accent with fewer distractions. */
 .auth-page { min-height: 100vh; padding: 26px 18px; background: linear-gradient(145deg, #fffaf7, #f8f9fa 65%); display: flex; align-items: center; flex-direction: column; }

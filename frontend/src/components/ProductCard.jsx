@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { formatPrice } from '../data/mockData.js';
+import { formatPrice } from '../data/formatters.js';
 
 export default function ProductCard({ product, onAdd }) {
   return (
@@ -13,7 +13,9 @@ export default function ProductCard({ product, onAdd }) {
         <Link to={`/products/${product.id}`} className="product-name">{product.name}</Link>
         <div className="product-card-footer">
           <strong>{formatPrice(product.price)}</strong>
-          <button className="button button-small button-outline" onClick={() => onAdd(product.id)}>Add</button>
+          <button className="button button-small button-outline" onClick={() => onAdd(product.id)} disabled={product.stock < 1}>
+            {product.stock < 1 ? 'Sold out' : 'Add'}
+          </button>
         </div>
       </div>
     </article>

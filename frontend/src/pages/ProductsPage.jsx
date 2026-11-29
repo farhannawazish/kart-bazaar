@@ -1,21 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import ProductCard from '../components/ProductCard.jsx';
 
-export default function ProductsPage({ products, onAdd }) {
+export default function ProductsPage({ products, loading, error, onSearch, onAdd }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All categories');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const categories = ['All categories', ...new Set(products.map((product) => product.category))];
 
-  // Filter the local product list as the customer changes the form.
-  const filteredProducts = useMemo(() => products.filter((product) => {
-    const matchesSearch = product.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = category === 'All categories' || product.category === category;
-    const matchesMin = minPrice === '' || product.price >= Number(minPrice);
-    const matchesMax = maxPrice === '' || product.price <= Number(maxPrice);
-    return matchesSearch && matchesCategory && matchesMin && matchesMax;
-  }), [products, search, category, minPrice, maxPrice]);
+  function applyFilters(event) {
+    event.preventDefault();
+    onSearch({
+      search,
+      category: category === 'All categories' ? '' : category,
+      minPrice,
+      maxPrice,
+    });
+  }
 
   return (
     <div className="page-wrap">
@@ -30,11 +31,11 @@ export default function ProductsPage({ products, onAdd }) {
 
       <section className="section-heading">
         <div><p className="eyebrow">SHOP COLLECTION</p><h2>Find your next favourite</h2></div>
-        <span className="muted">{filteredProducts.length} products</span>
+        <span className="muted">{products.length} products</span>
       </section>
 
-      {/* Search and price fields make the mock catalog easy to explore. */}
-      <section className="filter-bar" aria-label="Product filters">
+      {/* Filter values are sent to the products endpoint when the form is applied. */}
+      <form className="filter-bar" aria-label="Product filters" onSubmit={applyFilters}>
         <label className="search-field">
           <span aria-hidden="true">⌕</span>
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search products..." />
@@ -44,12 +45,15 @@ export default function ProductsPage({ products, onAdd }) {
         </select>
         <label className="price-input"><span>₹</span><input type="number" min="0" placeholder="Min price" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} /></label>
         <label className="price-input"><span>₹</span><input type="number" min="0" placeholder="Max price" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} /></label>
-      </section>
+        <button className="button button-primary button-small" disabled={loading}>{loading ? 'Loading…' : 'Apply'}</button>
+      </form>
 
-      {/* Product cards link to details and add items to the shared cart state. */}
-      {filteredProducts.length > 0 ? (
+      {error && <div className="api-error" role="alert"><span>{error}</span><button className="panel-link" onClick={applyFilters}>Try again</button></div>}
+      {loading ? (
+        <div className="empty-state"><p>Loading products…</p></div>
+      ) : products.length > 0 ? (
         <section className="product-grid">
-          {filteredProducts.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}
+          {products.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}
         </section>
       ) : (
         <div className="empty-state"><span className="empty-icon">⌕</span><h3>No products found</h3><p>Try changing your search or filters.</p></div>
