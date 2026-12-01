@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../data/formatters.js';
 
-export default function CartPage({ cart, loading, error, onChangeQuantity, onRemove, onCheckout, onRetry }) {
+export default function CartPage({ cart, loading, error, checkoutError, onChangeQuantity, onRemove, onCheckout, onRetry }) {
   const items = cart?.items || [];
   const total = cart?.totalPrice || 0;
 
@@ -9,6 +9,7 @@ export default function CartPage({ cart, loading, error, onChangeQuantity, onRem
     <div className="page-wrap">
       <section className="page-title"><div><p className="eyebrow">YOUR BAG</p><h1>Shopping cart</h1></div><span className="muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span></section>
       {error && <div className="api-error" role="alert">{error}</div>}
+      {checkoutError && <div className="api-error" role="alert">{checkoutError}</div>}
       {loading && items.length === 0 ? (
         <div className="empty-state"><p>Loading your cart…</p></div>
       ) : error && items.length === 0 ? (

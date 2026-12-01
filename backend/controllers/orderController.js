@@ -16,7 +16,9 @@ async function placeOrder(req, res) {
     await session.withTransaction(async () => {
       const cart = await Cart.findOne({ customer: req.user._id }).session(session);
       if (!cart || cart.items.length === 0) {
-        throw new Error('Your cart is empty.');
+        const error = new Error('Your cart is empty.');
+        error.status = 400;
+        throw error;
       }
 
       const orderItems = [];
@@ -25,10 +27,14 @@ async function placeOrder(req, res) {
       for (const cartItem of cart.items) {
         const product = await Product.findById(cartItem.product).session(session);
         if (!product) {
-          throw new Error('A product in your cart is no longer available.');
+          const error = new Error('A product in your cart is no longer available.');
+          error.status = 409;
+          throw error;
         }
         if (product.stock < cartItem.quantity) {
-          throw new Error(`Insufficient stock for "${product.name}".`);
+          const error = new Error(`Insufficient stock for "${product.name}".`);
+          error.status = 409;
+          throw error;
         }
 
         product.stock -= cartItem.quantity;
@@ -59,7 +65,15 @@ async function placeOrder(req, res) {
 
     return res.status(201).json({ order });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    if (
+      error.code === 20 ||
+      /transaction numbers are only allowed|replica set|mongos/i.test(error.message)
+    ) {
+      return res.status(503).json({
+        message: 'Checkout requires MongoDB to run as a replica set. Configure a replica set and retry.',
+      });
+    }
+    return res.status(error.status || 500).json({ message: error.message });
   } finally {
     if (session) {
       await session.endSession();

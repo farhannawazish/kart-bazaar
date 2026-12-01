@@ -18,7 +18,7 @@ function AuthFrame({ children, title, subtitle }) {
   );
 }
 
-export function LoginPage({ onRequestOtp }) {
+export function LoginPage({ onRequestOtp, role = 'customer' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -29,7 +29,7 @@ export function LoginPage({ onRequestOtp }) {
     setError('');
     setLoading(true);
     try {
-      await onRequestOtp({ email, password });
+      await onRequestOtp({ email, password }, role);
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, 'Could not sign in.'));
     } finally {
@@ -38,14 +38,24 @@ export function LoginPage({ onRequestOtp }) {
   }
 
   return (
-    <AuthFrame title="Welcome back" subtitle="Sign in to pick up where you left off.">
+    <AuthFrame
+      title={role === 'admin' ? 'Admin sign in' : 'Welcome back'}
+      subtitle={role === 'admin' ? 'Sign in with your provisioned administrator account.' : 'Sign in to pick up where you left off.'}
+    >
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>Email address<input type="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
         <label>Password<input type="password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary button-wide" disabled={loading}>{loading ? 'Sending code…' : 'Continue'}</button>
       </form>
-      <p className="auth-switch">New to KartBazaar? <Link to="/register">Create an account</Link></p>
+      {role === 'admin' ? (
+        <p className="auth-switch"><Link to="/login">Customer sign in</Link><br />Admin accounts must be provisioned by a system administrator.</p>
+      ) : (
+        <>
+          <p className="auth-switch">New to KartBazaar? <Link to="/register">Create an account</Link></p>
+          <p className="auth-switch"><Link to="/admin/login">Administrator sign in</Link></p>
+        </>
+      )}
     </AuthFrame>
   );
 }
@@ -80,15 +90,17 @@ export function RegisterPage({ onRequestOtp }) {
         <button className="button button-primary button-wide" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
       </form>
       <p className="auth-switch">Already have an account? <Link to="/login">Sign in</Link></p>
+      <p className="auth-switch"><Link to="/admin/login">Administrator sign in</Link></p>
     </AuthFrame>
   );
 }
 
-export function VerifyOtpPage({ email, onVerify }) {
+export function VerifyOtpPage({ email, role = 'customer', onVerify }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const accountType = role === 'admin' ? 'administrator account' : 'account';
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -105,7 +117,7 @@ export function VerifyOtpPage({ email, onVerify }) {
   }
 
   return (
-    <AuthFrame title="Check your inbox" subtitle={`We sent a 6-digit verification code to ${email || 'your email address'}.`}>
+    <AuthFrame title="Check your inbox" subtitle={`We sent a 6-digit verification code for your ${accountType} to ${email || 'your email address'}.`}>
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>6-digit verification code
           <input className="otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength="6" pattern="[0-9]{6}" placeholder="000000" value={code} onChange={(event) => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} required />

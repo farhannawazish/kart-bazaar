@@ -24,7 +24,11 @@ export default function Topbar({ user, cartCount, onLogout }) {
       </div>
       <div className="top-actions">
         <Link className="icon-button cart-top-button" to="/cart" aria-label={`Shopping cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}>
-          <span aria-hidden="true">▣</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+            <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6" />
+            <circle cx="10" cy="20" r="1" />
+            <circle cx="18" cy="20" r="1" />
+          </svg>
           {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
         </Link>
         <button className="icon-button notification-button" aria-label="Notifications">♧</button>

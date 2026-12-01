@@ -10,8 +10,8 @@ import ProductsPage from './pages/ProductsPage.jsx';
 import { addCartItem, getCart, removeCartItem, updateCartItem } from './services/cartService.js';
 import { getApiErrorMessage } from './services/api.js';
 import { loginUser, registerUser, verifyOtp } from './services/authService.js';
-import { getAllOrders, getCustomerOrders, placeOrder } from './services/orderService.js';
-import { createProduct, deleteProduct, getProducts, updateProduct } from './services/productService.js';
+import { getAllOrders, getCustomerOrders, placeOrder, updateOrderStatus } from './services/orderService.js';
+import { createProduct, deleteProduct, getProducts, importFakeStoreProducts, updateProduct } from './services/productService.js';
 
 const emptyCart = { items: [], totalPrice: 0 };
 
@@ -23,12 +23,14 @@ export default function App() {
     return token ? JSON.parse(localStorage.getItem('copper-user') || 'null') : null;
   });
   const [pendingEmail, setPendingEmail] = useState('');
+  const [pendingRole, setPendingRole] = useState('customer');
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
   const [cart, setCart] = useState(emptyCart);
   const [cartLoading, setCartLoading] = useState(false);
   const [cartError, setCartError] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
@@ -93,21 +95,23 @@ export default function App() {
     }
   }, [user, loadCart, loadOrders, loadProducts]);
 
-  async function requestLoginOtp(credentials) {
-    await loginUser(credentials);
+  async function requestLoginOtp(credentials, role) {
+    await loginUser({ ...credentials, role });
     setPendingEmail(credentials.email);
+    setPendingRole(role);
     navigate('/verify-otp');
   }
 
   async function requestRegistrationOtp(details) {
     await registerUser(details);
     setPendingEmail(details.email);
+    setPendingRole('customer');
     navigate('/verify-otp');
   }
 
   async function confirmOtp(code) {
     const result = await verifyOtp({ email: pendingEmail, otp: code });
-    if (!result.token || !result.user?.role) {
+    if (!result.token || result.user?.role !== pendingRole) {
       throw new Error('The server returned an incomplete sign-in response.');
     }
     localStorage.setItem('copper-token', result.token);
@@ -174,6 +178,7 @@ export default function App() {
 
   async function checkout() {
     setCartLoading(true);
+    setCheckoutError('');
     try {
       await placeOrder();
       await loadCart();
@@ -181,7 +186,7 @@ export default function App() {
       await loadProducts();
       navigate('/orders');
     } catch (error) {
-      window.alert(getApiErrorMessage(error, 'Could not place your order.'));
+      setCheckoutError(getApiErrorMessage(error, 'Could not place your order.'));
       await loadCart();
       await loadProducts();
     } finally {
@@ -203,6 +208,19 @@ export default function App() {
     setProducts((current) => current.filter((product) => product.id !== productId));
   }
 
+  async function importProductsFromFakeStore() {
+    const result = await importFakeStoreProducts();
+    await loadProducts();
+    return result;
+  }
+
+  async function changeOrderStatus(orderId, orderStatus) {
+    const updatedOrder = await updateOrderStatus(orderId, orderStatus);
+    setOrders((current) => current.map((order) => order._id === orderId
+      ? { ...order, ...updatedOrder, customerId: order.customerId }
+      : order));
+  }
+
   const cartCount = cart.items.reduce((total, item) => total + item.quantity, 0);
 
   return (
@@ -211,7 +229,7 @@ export default function App() {
         <Route path="/" element={<ProductsPage products={products} loading={productsLoading} error={productsError} onSearch={loadProducts} onAdd={addToCart} />} />
         <Route path="/products/:productId" element={<ProductDetailsPage onAdd={addToCart} />} />
         <Route path="/cart" element={user?.role === 'customer'
-          ? <CartPage cart={cart} loading={cartLoading} error={cartError} onChangeQuantity={changeCartQuantity} onRemove={removeFromCart} onCheckout={checkout} onRetry={loadCart} />
+          ? <CartPage cart={cart} loading={cartLoading} error={cartError} checkoutError={checkoutError} onChangeQuantity={changeCartQuantity} onRemove={removeFromCart} onCheckout={checkout} onRetry={loadCart} />
           : <Navigate to="/login" replace />} />
         <Route path="/orders" element={user?.role === 'customer'
           ? <OrdersPage orders={orders} loading={ordersLoading} error={ordersError} onRetry={loadOrders} />
@@ -229,15 +247,18 @@ export default function App() {
             onDeleteProduct={removeProduct}
             onReloadProducts={loadProducts}
             onReloadOrders={loadOrders}
+            onImportProducts={importProductsFromFakeStore}
+            onUpdateOrderStatus={changeOrderStatus}
           />
           : <Navigate to="/login" replace />} />
       </Route>
       <Route path="/login" element={<LoginPage onRequestOtp={requestLoginOtp} />} />
+      <Route path="/admin/login" element={<LoginPage role="admin" onRequestOtp={requestLoginOtp} />} />
       <Route path="/register" element={<RegisterPage onRequestOtp={requestRegistrationOtp} />} />
       <Route path="/verify-otp" element={user
         ? <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />
         : pendingEmail
-          ? <VerifyOtpPage email={pendingEmail} onVerify={confirmOtp} />
+          ? <VerifyOtpPage email={pendingEmail} role={pendingRole} onVerify={confirmOtp} />
           : <Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,6 +1,8 @@
 const express = require('express');
 const {
   listProducts,
+  importFakeStoreProducts,
+  seedFakeStoreProducts,
   getProduct,
   createProduct,
   updateProduct,
@@ -12,6 +14,8 @@ const router = express.Router();
 
 // Show all matching products or one product.
 router.get('/', listProducts);
+router.post('/import/fakestore', authenticate, requireRole('admin'), importFakeStoreProducts);
+router.post('/seed/fakestore', seedFakeStoreProducts);
 router.get('/:id', getProduct);
 // Let administrators manage products.
 router.post('/', authenticate, requireRole('admin'), createProduct);

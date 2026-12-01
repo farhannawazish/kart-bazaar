@@ -1,7 +1,17 @@
 import api from './api.js';
 
+let seedCatalogRequest;
+
 function normalizeProduct(product) {
   return { ...product, id: product._id || product.id };
+}
+
+function seedEmptyCatalog() {
+  if (!seedCatalogRequest) {
+    seedCatalogRequest = api.post('/products/seed/fakestore')
+      .finally(() => { seedCatalogRequest = undefined; });
+  }
+  return seedCatalogRequest;
 }
 
 export async function getProducts(filters = {}) {
@@ -9,7 +19,11 @@ export async function getProducts(filters = {}) {
     Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined),
   );
   const params = { ...filtersWithoutEmptyValues, page: 1, limit: 100 };
-  const firstPage = await api.get('/products', { params });
+  let firstPage = await api.get('/products', { params });
+  if (Object.keys(filtersWithoutEmptyValues).length === 0 && firstPage.data.pagination.total === 0) {
+    await seedEmptyCatalog();
+    firstPage = await api.get('/products', { params });
+  }
   const pages = firstPage.data.pagination.pages;
   const products = [...firstPage.data.products];
 
@@ -19,6 +33,11 @@ export async function getProducts(filters = {}) {
   }
 
   return { ...firstPage.data, products: products.map(normalizeProduct) };
+}
+
+export async function importFakeStoreProducts() {
+  const response = await api.post('/products/import/fakestore');
+  return response.data;
 }
 
 export async function getProduct(productId) {

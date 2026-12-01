@@ -95,13 +95,16 @@ async function register(req, res) {
 // Check the password and email a new code before creating a session.
 async function login(req, res) {
   try {
-    const { email, password } = req.body || {};
+    const { email, password, role = 'customer' } = req.body || {};
     if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({ message: 'Email and password are required.' });
     }
+    if (!['customer', 'admin'].includes(role)) {
+      return res.status(400).json({ message: 'Role must be customer or admin.' });
+    }
 
     const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
-    if (!user || !(await bcrypt.compare(password, user.password))) {
+    if (!user || user.role !== role || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
 

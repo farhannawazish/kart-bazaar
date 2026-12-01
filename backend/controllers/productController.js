@@ -89,6 +89,86 @@ async function listProducts(req, res) {
   }
 }
 
+// Import Fake Store API products into the database so they use the normal cart and checkout flow.
+async function importFakeStoreProducts(req, res) {
+  try {
+    const response = await fetch('https://fakestoreapi.com/products', {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      return res.status(502).json({ message: 'Fake Store API could not be reached.' });
+    }
+
+    const externalProducts = await response.json();
+    if (!Array.isArray(externalProducts) || externalProducts.length === 0) {
+      return res.status(502).json({ message: 'Fake Store API returned no products.' });
+    }
+
+    const operations = externalProducts.map((product) => {
+      if (
+        !Number.isSafeInteger(product.id) ||
+        product.id < 1 ||
+        typeof product.title !== 'string' ||
+        typeof product.description !== 'string' ||
+        typeof product.category !== 'string' ||
+        typeof product.image !== 'string' ||
+        !Number.isFinite(product.price) ||
+        product.price < 0 ||
+        !isValidImageUrl(product.image)
+      ) {
+        throw new Error('Fake Store API returned an invalid product.');
+      }
+
+      return {
+        updateOne: {
+          filter: { sourceId: product.id },
+          update: {
+            $set: {
+              name: product.title,
+              description: product.description,
+              price: product.price,
+              category: product.category,
+              imageUrl: product.image,
+            },
+            $setOnInsert: { sourceId: product.id, stock: 100 },
+          },
+          upsert: true,
+        },
+      };
+    });
+
+    await Product.bulkWrite(operations);
+    return res.json({
+      message: 'Fake Store products are ready in the catalog.',
+      imported: operations.length,
+    });
+  } catch (error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      return res.status(504).json({ message: 'Fake Store API request timed out.' });
+    }
+    if (error instanceof TypeError) {
+      return res.status(502).json({ message: 'Could not connect to Fake Store API.' });
+    }
+    if (error.message === 'Fake Store API returned an invalid product.') {
+      return res.status(502).json({ message: error.message });
+    }
+    return res.status(500).json({ message: error.message });
+  }
+}
+
+// Seed the public demo catalog once, without allowing this endpoint to replace store data.
+async function seedFakeStoreProducts(req, res) {
+  try {
+    const existingProduct = await Product.exists({});
+    if (existingProduct) {
+      return res.json({ message: 'The catalog already contains products.', imported: 0 });
+    }
+    return importFakeStoreProducts(req, res);
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+}
+
 // Find and return one product by its ID.
 async function getProduct(req, res) {
   try {
@@ -222,4 +302,12 @@ async function deleteProduct(req, res) {
   }
 }
 
-module.exports = { listProducts, getProduct, createProduct, updateProduct, deleteProduct };
+module.exports = {
+  listProducts,
+  importFakeStoreProducts,
+  seedFakeStoreProducts,
+  getProduct,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+};

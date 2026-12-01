@@ -14,3 +14,8 @@ export async function placeOrder() {
   const response = await api.post('/orders');
   return response.data.order;
 }
+
+export async function updateOrderStatus(orderId, orderStatus) {
+  const response = await api.patch(`/orders/${orderId}/status`, { orderStatus });
+  return response.data.order;
+}

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import StatusBadge from '../components/StatusBadge.jsx';
 import { formatPrice } from '../data/formatters.js';
 import { getApiErrorMessage } from '../services/api.js';
 
@@ -40,6 +39,8 @@ export default function AdminPage({
   onDeleteProduct,
   onReloadProducts,
   onReloadOrders,
+  onImportProducts,
+  onUpdateOrderStatus,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [form, setForm] = useState(blankProduct);
@@ -47,6 +48,9 @@ export default function AdminPage({
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
+  const [importError, setImportError] = useState('');
   const activeView = searchParams.get('view') === 'orders' ? 'orders' : 'dashboard';
   const pendingCount = orders.filter((order) => order.orderStatus === 'Pending').length;
   const revenue = orders.reduce((total, order) => total + (order.totalAmount || 0), 0);
@@ -99,6 +103,29 @@ export default function AdminPage({
     }
   }
 
+  async function importProducts() {
+    setImporting(true);
+    setImportMessage('');
+    setImportError('');
+    try {
+      const result = await onImportProducts();
+      setImportMessage(`Imported ${result.imported} Fake Store products.`);
+    } catch (requestError) {
+      setImportError(getApiErrorMessage(requestError, 'Could not import Fake Store products.'));
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function changeStatus(orderId, orderStatus) {
+    try {
+      await onUpdateOrderStatus(orderId, orderStatus);
+    } catch (requestError) {
+      window.alert(getApiErrorMessage(requestError, 'Could not update this order.'));
+      onReloadOrders();
+    }
+  }
+
   return (
     <div className="page-wrap admin-page">
       {/* Dashboard welcome panel and summary metrics follow the supplied theme. */}
@@ -120,8 +147,12 @@ export default function AdminPage({
           <button className="button button-primary" onClick={() => openForm()}>＋ Add Product</button>
           <button className={`button button-outline${activeView === 'orders' ? ' selected' : ''}`} onClick={() => setSearchParams({ view: 'orders' })}>▤ Manage Orders</button>
           <button className="button button-outline" onClick={() => { onReloadProducts(); onReloadOrders(); }}>↻ Refresh Dashboard</button>
+          <button className="button button-outline" onClick={importProducts} disabled={importing}>{importing ? 'Importing…' : '↓ Import Fake Store products'}</button>
         </div>
       </section>
+
+      {importMessage && <p className="success-message" role="status">{importMessage}</p>}
+      {importError && <div className="api-error" role="alert">{importError}</div>}
 
       {activeView === 'orders' ? (
         <section className="panel" id="recent-orders">
@@ -129,7 +160,7 @@ export default function AdminPage({
           {ordersError && <div className="api-error" role="alert">{ordersError}</div>}
           {ordersLoading ? <p className="panel-message">Loading orders…</p> : (
             <div className="table-scroll"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>PRODUCT</th><th>AMOUNT</th><th>DATE</th><th>STATUS</th></tr></thead>
-              <tbody>{orders.map((order) => <tr key={order._id}><td>#{order._id.slice(-6)}</td><td>{orderCustomer(order)}</td><td>{orderProducts(order)}</td><td>{formatPrice(order.totalAmount)}</td><td>{orderDate(order)}</td><td><StatusBadge status={order.orderStatus} /></td></tr>)}</tbody>
+              <tbody>{orders.map((order) => <tr key={order._id}><td>#{order._id.slice(-6)}</td><td>{orderCustomer(order)}</td><td>{orderProducts(order)}</td><td>{formatPrice(order.totalAmount)}</td><td>{orderDate(order)}</td><td><select value={order.orderStatus} aria-label={`Order ${order._id.slice(-6)} status`} onChange={(event) => changeStatus(order._id, event.target.value)}><option>Pending</option><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td></tr>)}</tbody>
             </table></div>
           )}
         </section>
@@ -140,7 +171,7 @@ export default function AdminPage({
             {ordersError && <div className="api-error" role="alert">{ordersError}</div>}
             {ordersLoading ? <p className="panel-message">Loading orders…</p> : (
               <div className="table-scroll"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>PRODUCT</th><th>AMOUNT</th><th>STATUS</th></tr></thead>
-                <tbody>{orders.slice(0, 4).map((order) => <tr key={order._id}><td>#{order._id.slice(-6)}</td><td>{orderCustomer(order)}</td><td>{orderProducts(order)}</td><td>{formatPrice(order.totalAmount)}</td><td><StatusBadge status={order.orderStatus} /></td></tr>)}</tbody>
+                <tbody>{orders.slice(0, 4).map((order) => <tr key={order._id}><td>#{order._id.slice(-6)}</td><td>{orderCustomer(order)}</td><td>{orderProducts(order)}</td><td>{formatPrice(order.totalAmount)}</td><td><select value={order.orderStatus} aria-label={`Order ${order._id.slice(-6)} status`} onChange={(event) => changeStatus(order._id, event.target.value)}><option>Pending</option><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td></tr>)}</tbody>
               </table></div>
             )}
           </section>
@@ -158,6 +189,7 @@ export default function AdminPage({
 
       <section className="panel product-admin-panel" id="manage-products">
         <div className="panel-heading"><div><p className="eyebrow">CATALOG</p><h2>Manage products</h2></div><button className="button button-outline button-small" onClick={() => openForm()}>＋ Add product</button></div>
+        <p className="muted">Use “Import Fake Store products” above to populate the catalog with purchasable sample inventory.</p>
         {productsError && <div className="api-error" role="alert">{productsError}</div>}
         {productsLoading ? <p className="panel-message">Loading products…</p> : (
           <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>CATEGORY</th><th>PRICE</th><th>STOCK</th><th>ACTIONS</th></tr></thead>

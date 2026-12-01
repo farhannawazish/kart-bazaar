@@ -46,6 +46,12 @@ const productSchema = new mongoose.Schema(
       trim: true,
       maxlength: 2048,
     },
+    sourceId: {
+      type: Number,
+      min: 1,
+      unique: true,
+      sparse: true,
+    },
   },
   { timestamps: true },
 );

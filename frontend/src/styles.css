@@ -25,7 +25,7 @@ button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 
 .app-shell { min-height: 100vh; }
-.topbar { height: 68px; background: var(--surface); border-bottom: 1px solid #e8e9eb; display: flex; align-items: center; padding: 0 34px; gap: 30px; position: relative; z-index: 2; }
+.topbar { height: 68px; background: var(--surface); border-bottom: 1px solid #e8e9eb; display: flex; align-items: center; padding: 0 34px; gap: 30px; position: sticky; top: 0; z-index: 10; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 750; letter-spacing: -.3px; white-space: nowrap; }
 .brand-mark { width: 23px; height: 23px; display: inline-grid; place-items: center; background: var(--navy); color: #fff; border-radius: 6px; font-size: 14px; font-weight: 800; }
 .breadcrumbs { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; font-size: 11px; color: #a4a9ad; }
@@ -33,6 +33,9 @@ a { color: inherit; text-decoration: none; }
 .crumb-slash { color: #d1d4d7; }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .icon-button { min-width: 27px; height: 32px; border: 0; background: transparent; color: #4c4e50; display: inline-flex; justify-content: center; align-items: center; position: relative; font-size: 17px; }
+.cart-top-button { width: 36px; height: 36px; color: var(--navy); border-radius: 6px; }
+.cart-top-button:hover, .cart-top-button:focus-visible { background: var(--navy-pale); outline: none; }
+.cart-top-button svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .cart-count { position: absolute; top: -1px; right: -3px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; background: var(--orange); color: white; border-radius: 10px; font-size: 9px; }
 .user-menu { border: 0; background: transparent; display: flex; align-items: center; text-align: left; gap: 8px; padding: 0 0 0 3px; color: var(--ink); }
 .avatar { width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; color: white; background: var(--navy); font-size: 11px; font-weight: 700; text-transform: uppercase; }

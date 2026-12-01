@@ -16,10 +16,9 @@ export default function ProductCard({ product, onAdd }) {
           <button
             className="button button-small button-outline"
             onClick={() => onAdd(product.id)}
-            disabled={product.demoOnly || product.stock < 1}
-            title={product.demoOnly ? 'Sample listing only; add it from the admin catalog to enable checkout.' : undefined}
+            disabled={product.stock < 1}
           >
-            {product.demoOnly ? 'Sample' : product.stock < 1 ? 'Sold out' : 'Add'}
+            {product.stock < 1 ? 'Sold out' : 'Add'}
           </button>
         </div>
       </div>
