@@ -2,7 +2,7 @@ require('dotenv').config();
 const app = require('./app');
 const connectDatabase = require('./config/db');
 
-const requiredEnvironment = ['MONGO_URI', 'JWT_SECRET', 'EMAIL_USER', 'EMAIL_PASS'];
+const requiredEnvironment = ['MONGO_URI', 'JWT_SECRET'];
 const missingEnvironment = requiredEnvironment.filter((key) => !process.env[key]);
 
 if (missingEnvironment.length > 0) {

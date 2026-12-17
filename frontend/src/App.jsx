@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import AppShell from './components/AppShell.jsx';
 import AdminPage from './pages/AdminPage.jsx';
-import { LoginPage, RegisterPage, VerifyOtpPage } from './pages/AuthPages.jsx';
+import { LoginPage, RegisterPage } from './pages/AuthPages.jsx';
 import CartPage from './pages/CartPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import ProductDetailsPage from './pages/ProductDetailsPage.jsx';
 import ProductsPage from './pages/ProductsPage.jsx';
 import { addCartItem, getCart, removeCartItem, updateCartItem } from './services/cartService.js';
 import { getApiErrorMessage } from './services/api.js';
-import { loginUser, registerUser, verifyOtp } from './services/authService.js';
+import { loginUser, registerUser } from './services/authService.js';
 import { getAllOrders, getCustomerOrders, placeOrder, updateOrderStatus } from './services/orderService.js';
 import { createProduct, deleteProduct, getProducts, importFakeStoreProducts, updateProduct } from './services/productService.js';
 
@@ -22,8 +22,6 @@ export default function App() {
     const token = localStorage.getItem('copper-token');
     return token ? JSON.parse(localStorage.getItem('copper-user') || 'null') : null;
   });
-  const [pendingEmail, setPendingEmail] = useState('');
-  const [pendingRole, setPendingRole] = useState('customer');
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
@@ -95,30 +93,25 @@ export default function App() {
     }
   }, [user, loadCart, loadOrders, loadProducts]);
 
-  async function requestLoginOtp(credentials, role) {
-    await loginUser({ ...credentials, role });
-    setPendingEmail(credentials.email);
-    setPendingRole(role);
-    navigate('/verify-otp');
-  }
-
-  async function requestRegistrationOtp(details) {
-    await registerUser(details);
-    setPendingEmail(details.email);
-    setPendingRole('customer');
-    navigate('/verify-otp');
-  }
-
-  async function confirmOtp(code) {
-    const result = await verifyOtp({ email: pendingEmail, otp: code });
-    if (!result.token || result.user?.role !== pendingRole) {
+  function completeAuth(result, expectedRole) {
+    if (!result.token || result.user?.role !== expectedRole) {
       throw new Error('The server returned an incomplete sign-in response.');
     }
     localStorage.setItem('copper-token', result.token);
     localStorage.setItem('copper-user', JSON.stringify(result.user));
     setUser(result.user);
-    setPendingEmail('');
+    navigate(result.user.role === 'admin' ? '/admin' : '/', { replace: true });
     return result.user;
+  }
+
+  async function loginAccount(credentials, role) {
+    const result = await loginUser({ ...credentials, role });
+    return completeAuth(result, role);
+  }
+
+  async function registerAccount(details) {
+    const result = await registerUser(details);
+    return completeAuth(result, 'customer');
   }
 
   function logout() {
@@ -252,14 +245,9 @@ export default function App() {
           />
           : <Navigate to="/login" replace />} />
       </Route>
-      <Route path="/login" element={<LoginPage onRequestOtp={requestLoginOtp} />} />
-      <Route path="/admin/login" element={<LoginPage role="admin" onRequestOtp={requestLoginOtp} />} />
-      <Route path="/register" element={<RegisterPage onRequestOtp={requestRegistrationOtp} />} />
-      <Route path="/verify-otp" element={user
-        ? <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />
-        : pendingEmail
-          ? <VerifyOtpPage email={pendingEmail} role={pendingRole} onVerify={confirmOtp} />
-          : <Navigate to="/login" replace />} />
+      <Route path="/login" element={<LoginPage onLogin={loginAccount} />} />
+      <Route path="/admin/login" element={<LoginPage role="admin" onLogin={loginAccount} />} />
+      <Route path="/register" element={<RegisterPage onRegister={registerAccount} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

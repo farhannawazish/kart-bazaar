@@ -16,8 +16,8 @@ async function authenticate(req, res, next) {
       return res.status(401).json({ message: 'The token is invalid or expired.' });
     }
 
-    const user = await User.findById(payload.sub).select('_id role isVerified');
-    if (!user || !user.isVerified) {
+    const user = await User.findById(payload.sub).select('_id role');
+    if (!user) {
       return res.status(401).json({ message: 'The token is invalid or expired.' });
     }
 
