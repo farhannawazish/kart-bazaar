@@ -1,5 +1,8 @@
 const Product = require('../models/Product');
 const Cart = require('../models/Cart');
+const fallbackFakeStoreProducts = require('../data/fakeStoreProducts.json');
+
+let inFlightSeedPromise = null;
 
 // Check that product images use a browser-supported URL.
 function isValidImageUrl(imageUrl) {
@@ -89,69 +92,91 @@ async function listProducts(req, res) {
   }
 }
 
-// Import Fake Store API products into the database so they use the normal cart and checkout flow.
-async function importFakeStoreProducts(req, res) {
+function buildFakeStoreOperations(externalProducts) {
+  if (!Array.isArray(externalProducts) || externalProducts.length === 0) {
+    throw new Error('Fake Store API returned no products.');
+  }
+
+  return externalProducts.map((product) => {
+    if (
+      !Number.isSafeInteger(product.id) ||
+      product.id < 1 ||
+      typeof product.title !== 'string' ||
+      typeof product.description !== 'string' ||
+      typeof product.category !== 'string' ||
+      typeof product.image !== 'string' ||
+      !Number.isFinite(product.price) ||
+      product.price < 0 ||
+      !isValidImageUrl(product.image)
+    ) {
+      throw new Error('Fake Store API returned an invalid product.');
+    }
+
+    return {
+      updateOne: {
+        filter: { sourceId: product.id },
+        update: {
+          $set: {
+            name: product.title,
+            description: product.description,
+            price: product.price,
+            category: product.category,
+            imageUrl: product.image,
+          },
+          $setOnInsert: { sourceId: product.id, stock: 100 },
+        },
+        upsert: true,
+      },
+    };
+  });
+}
+
+// Fetch live products from Fake Store API, falling back to the bundled snapshot if blocked or unreachable.
+async function fetchFakeStoreOperations() {
   try {
     const response = await fetch('https://fakestoreapi.com/products', {
       signal: AbortSignal.timeout(10_000),
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Mozilla/5.0 (compatible; KartBazaar/1.0)',
+      },
     });
     if (!response.ok) {
-      return res.status(502).json({ message: 'Fake Store API could not be reached.' });
+      throw new Error(`Fake Store API responded with status ${response.status}`);
     }
 
     const externalProducts = await response.json();
-    if (!Array.isArray(externalProducts) || externalProducts.length === 0) {
-      return res.status(502).json({ message: 'Fake Store API returned no products.' });
-    }
+    return {
+      operations: buildFakeStoreOperations(externalProducts),
+      source: 'live',
+    };
+  } catch (error) {
+    console.warn(`Fake Store API live fetch failed (${error.message}); using bundled fallback catalog.`);
+    return {
+      operations: buildFakeStoreOperations(fallbackFakeStoreProducts),
+      source: 'fallback',
+    };
+  }
+}
 
-    const operations = externalProducts.map((product) => {
-      if (
-        !Number.isSafeInteger(product.id) ||
-        product.id < 1 ||
-        typeof product.title !== 'string' ||
-        typeof product.description !== 'string' ||
-        typeof product.category !== 'string' ||
-        typeof product.image !== 'string' ||
-        !Number.isFinite(product.price) ||
-        product.price < 0 ||
-        !isValidImageUrl(product.image)
-      ) {
-        throw new Error('Fake Store API returned an invalid product.');
-      }
+async function syncFakeStoreCatalog() {
+  const { operations, source } = await fetchFakeStoreOperations();
+  await Product.bulkWrite(operations);
+  return { imported: operations.length, source };
+}
 
-      return {
-        updateOne: {
-          filter: { sourceId: product.id },
-          update: {
-            $set: {
-              name: product.title,
-              description: product.description,
-              price: product.price,
-              category: product.category,
-              imageUrl: product.image,
-            },
-            $setOnInsert: { sourceId: product.id, stock: 100 },
-          },
-          upsert: true,
-        },
-      };
-    });
-
-    await Product.bulkWrite(operations);
+// Import Fake Store API products into the database so they use the normal cart and checkout flow.
+async function importFakeStoreProducts(req, res) {
+  try {
+    const { imported, source } = await syncFakeStoreCatalog();
     return res.json({
-      message: 'Fake Store products are ready in the catalog.',
-      imported: operations.length,
+      message: source === 'live'
+        ? 'Fake Store products are ready in the catalog.'
+        : 'Fake Store sample products are ready in the catalog.',
+      imported,
+      source,
     });
   } catch (error) {
-    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-      return res.status(504).json({ message: 'Fake Store API request timed out.' });
-    }
-    if (error instanceof TypeError) {
-      return res.status(502).json({ message: 'Could not connect to Fake Store API.' });
-    }
-    if (error.message === 'Fake Store API returned an invalid product.') {
-      return res.status(502).json({ message: error.message });
-    }
     return res.status(500).json({ message: error.message });
   }
 }
@@ -159,11 +184,27 @@ async function importFakeStoreProducts(req, res) {
 // Seed the public demo catalog once, without allowing this endpoint to replace store data.
 async function seedFakeStoreProducts(req, res) {
   try {
-    const existingProduct = await Product.exists({});
-    if (existingProduct) {
-      return res.json({ message: 'The catalog already contains products.', imported: 0 });
+    if (!inFlightSeedPromise) {
+      inFlightSeedPromise = (async () => {
+        const existingProduct = await Product.exists({});
+        if (existingProduct) {
+          return { message: 'The catalog already contains products.', imported: 0 };
+        }
+        const { imported, source } = await syncFakeStoreCatalog();
+        return {
+          message: source === 'live'
+            ? 'Fake Store products are ready in the catalog.'
+            : 'Fake Store sample products are ready in the catalog.',
+          imported,
+          source,
+        };
+      })().finally(() => {
+        inFlightSeedPromise = null;
+      });
     }
-    return importFakeStoreProducts(req, res);
+
+    const result = await inFlightSeedPromise;
+    return res.json(result);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }

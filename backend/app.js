@@ -25,7 +25,7 @@ app.use((req, res, next) => {
 const allowedOrigins = new Set(
   (process.env.CLIENT_ORIGIN || '')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 );
 if (process.env.NODE_ENV !== 'production') {
